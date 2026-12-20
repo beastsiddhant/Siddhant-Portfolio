@@ -1,0 +1,34 @@
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  body.spotlight-ready { isolation: isolate; }
+  body.spotlight-ready::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse min(27rem, 49vw) min(21rem, 38vw) at var(--spotlight-x, 50%) var(--spotlight-y, 50%), #56212576, transparent 78%);
+    mask-image:
+      linear-gradient(to bottom, transparent var(--spotlight-start, -96px), black calc(var(--spotlight-start, -96px) + 96px)),
+      linear-gradient(to top, transparent var(--spotlight-end, -96px), black calc(var(--spotlight-end, -96px) + 96px));
+    mask-composite: intersect;
+    transition: opacity .22s ease-out;
+  }
+  body.has-spotlight::before { opacity: 1; }
+  body.spotlight-blocked::before,
+  body.spotlight-ready:has(dialog[open])::before { visibility: hidden; }
+
+  /* Paint the opaque brand band underneath the shared light. */
+  body.spotlight-ready .brand-experience {
+    position: relative;
+    background: transparent;
+  }
+  body.spotlight-ready .brand-experience::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: #1d1214;
+    pointer-events: none;
+  }
+}

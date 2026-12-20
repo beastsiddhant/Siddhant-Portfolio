@@ -1,0 +1,135 @@
+.campaign-results .results-overview { margin-inline: auto; }
+.campaign-showcase {
+  --showcase-stage-height: min(76svh, 48rem);
+  min-height: calc(var(--showcase-stage-height) + 17rem + 210svh);
+  margin-bottom: 1.6rem;
+}
+.campaign-showcase-pin {
+  position: sticky;
+  top: 16px;
+  height: min(calc(100svh - 32px), calc(var(--showcase-stage-height) + 8rem));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  border-block: 1px solid var(--rule);
+  background: radial-gradient(ellipse at 33% 46%, #51292e88, #1b0c0e 83%);
+}
+.campaign-showcase-stage {
+  --screen-height: min(54svh, 77cqh, 46vw);
+  position: relative;
+  min-height: 0;
+  container-type: size;
+  overflow: clip;
+  isolation: isolate;
+}
+.campaign-showcase-stage::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: var(--showcase-glow, 0);
+  background-color: #51292e;
+  background-image:
+    linear-gradient(115deg, transparent 40%, #1b0c0e77),
+    linear-gradient(#1b0c0e55 1px, transparent 1px),
+    linear-gradient(90deg, #1b0c0e55 1px, transparent 1px);
+  background-size: auto, 52px 52px, 52px 52px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse at 53% 48%, #000 6%, #000b 47%, transparent 79%);
+}
+.campaign-showcase-title {
+  position: absolute;
+  z-index: 3;
+  inset: clamp(.75rem, 3.25svh, 2rem) var(--gutter) auto;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(2rem, min(8.8vw, 11svh), 8rem);
+  line-height: 1;
+  text-align: center;
+  transform: scale(var(--showcase-title-scale, 1));
+  transform-origin: top center;
+  pointer-events: none;
+}
+.campaign-results .campaign-watermark { opacity: .25; }
+.campaign-showcase-deck { position: absolute; inset: 0; z-index: 2; container-type: inline-size; }
+.campaign-showcase-slide {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 57cqw;
+  height: var(--screen-height);
+  visibility: hidden;
+}
+.campaign-showcase-slide .campaign-image {
+  --preview-ratio: var(--dashboard-ratio, var(--original-ratio));
+  aspect-ratio: var(--preview-ratio);
+  width: min(100%, calc(var(--screen-height) * (var(--preview-ratio))));
+  outline: none;
+  border-radius: clamp(.5rem, 1vw, 1rem);
+  box-shadow: 0 18px 36px #0009;
+}
+.campaign-showcase-details {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  inset-inline: 63% 11%;
+  transform: translateY(-50%);
+  opacity: var(--details-opacity, 0);
+}
+.campaign-showcase-details .campaign-summary strong {
+  font-size: clamp(2.55rem, 5.25vw, 6.4rem);
+}
+.campaign-showcase-footer {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--gutter);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+@media (max-width: 730px) {
+  .campaign-showcase { --showcase-stage-height: min(76svh, 32rem); }
+  .campaign-showcase-stage {
+    --title-band: clamp(2.75rem, 7svh, 3.75rem);
+    --screen-height: min(48vw, max(2rem, calc(57cqh - var(--title-band) - .75rem)));
+  }
+  .campaign-showcase-title {
+    inset-block-start: clamp(.5rem, 1.7svh, 1rem);
+    font-size: clamp(1.5rem, min(8.8vw, 5.6svh), 2.55rem);
+  }
+  .campaign-showcase-deck { inset-block: var(--title-band) 43%; }
+  .campaign-showcase-slide { width: 88cqw; }
+  .campaign-showcase-footer { display: none; }
+  .campaign-showcase-details {
+    top: 58%;
+    inset-inline: var(--gutter);
+    transform: none;
+  }
+  .campaign-showcase-details .campaign-summary h3 { margin: .45rem 0 .5rem; }
+  .campaign-showcase-details .campaign-summary strong { margin-bottom: .3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campaign-showcase { display: none; }
+}
+
+.campaign-credit {
+  max-width: 74ch;
+  margin: clamp(1.5rem, 3vw, 2.75rem) auto 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.45vw, 1.125rem);
+  line-height: 1.6;
+  text-align: center;
+}
+.campaign-credit strong { color: var(--ink); }
+
+
+.campaign-showcase-pin .campaign-credit {
+  margin-block: 0;
+  padding-block: .35rem clamp(.65rem, 1.5svh, 1rem);
+  font-size: clamp(.875rem, 1.4vw, 1.05rem);
+  line-height: 1.4;
+  opacity: var(--showcase-credit-opacity, 1);
+}

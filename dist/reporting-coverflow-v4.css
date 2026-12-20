@@ -1,0 +1,122 @@
+.reporting {
+  margin-block: clamp(2rem, 4vw, 3.75rem);
+  padding-block: clamp(2rem, 3.1vw, 3rem) clamp(1.4rem, 2.6vw, 2.5rem);
+  background: radial-gradient(ellipse at 50% 66%, #361d1b85, transparent 72%);
+}
+.reporting-intro { padding-inline: clamp(1.25rem, 2.75vw, 2.6rem); }
+.reporting-intro .eyebrow { margin-bottom: clamp(.8rem, 2vw, 1.6rem); }
+.reporting-intro h2 {
+  margin: 0;
+  font: 750 clamp(1.85rem, 4.4vw, 4.25rem)/1.07 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.report-gallery {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(1.4rem, 3.3vw, 3.15rem);
+  padding-inline: clamp(1.25rem, 2.75vw, 2.6rem);
+}
+.report-card { margin: 0; min-width: 0; }
+.report-card figcaption { margin-top: .65rem; }
+.report-card figcaption p { color: var(--muted); }
+.report-image {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid #ffffff70;
+  border-radius: clamp(.3rem, .7vw, .65rem);
+  background: #efeff1;
+}
+.report-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+.report-image .campaign-watermark { opacity: .26; }
+.report-gallery.is-coverflow {
+  --report-width: 47%;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(.35rem, 1vw, .8rem) 0 clamp(1.4rem, 3.2vw, 3rem);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.report-gallery.is-dragging { cursor: grabbing; }
+.report-gallery.is-coverflow .report-card {
+  grid-area: 1 / 1;
+  width: var(--report-width);
+  transform: perspective(1050px) translateX(var(--report-x, 0%)) rotateY(var(--report-turn, 0deg)) scale(var(--report-scale, 1));
+  opacity: var(--report-opacity, 1);
+  box-shadow: 0 1.15rem 2.6rem #0d0707a8;
+  border-radius: .65rem;
+}
+.report-gallery.is-coverflow .report-card figcaption { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .report-gallery.is-coverflow:not(.is-dragging, .is-looping) .report-card {
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .24s ease;
+  }
+}
+.report-controls { text-align: center; }
+.report-caption h3 {
+  font: 700 clamp(1.05rem, 1.9vw, 1.65rem)/1.25 system-ui, sans-serif;
+  text-transform: none;
+}
+.report-dots, .report-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.report-dots { margin-top: .7rem; }
+.report-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #c9a9a4;
+  background: transparent;
+  cursor: pointer;
+}
+.report-dots button { width: 36px; }
+.report-dots button::before {
+  content: "";
+  width: .75rem;
+  height: .75rem;
+  border-radius: 50%;
+  background: #795550;
+}
+.report-dots button[aria-current="true"]::before,
+.report-dots button:hover::before { background: var(--coral); }
+.report-navigation {
+  margin-top: .25rem;
+  color: #c9a9a4;
+  font-size: clamp(.7rem, 1.3vw, 1.05rem);
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+.report-navigation button:hover { color: var(--coral); }
+@media (max-width: 680px) {
+  .report-gallery.is-coverflow { --report-width: 79%; }
+  .report-caption { padding-inline: 1rem; }
+}
+.report-gallery.is-coverflow .report-card.is-wrapping { transition: none; }
+
+.report-controls .report-autoplay {
+  display: inline-grid;
+  width: auto;
+  min-height: 44px;
+  padding-inline: .75rem;
+  font: inherit;
+  font-size: .85rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.report-autoplay:hover { color: var(--coral); }
