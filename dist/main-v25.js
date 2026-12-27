@@ -39,14 +39,19 @@ const pending = new Set();
 const failed = new Set();
 const maxParallel = 5;
 const cacheLimit = 34;
-const coarseFrames = Array.from({ length: 21 }, (_, i) => Math.min(i * 12, lastFrame));
 const saveData = navigator.connection?.saveData === true;
 
 let active = false;
 let visible = false;
 let target = 0;
+let playhead = 0;
+let lastTick = 0;
+let needsMeasurement = false;
 let direction = 1;
 let displayed = -1;
+let paintedPosition = -1;
+let transition = null;
+let transitionCanvas;
 let rafId = 0;
 let prefetchTimer = 0;
 let currentChapter;
@@ -100,23 +105,75 @@ function frameDistance(index) {
   return Math.abs(index - target);
 }
 
-function drawFrame() {
-  let best = frames.has(target) ? target : -1;
-  if (best < 0) {
-    for (const index of frames.keys()) {
-      if (best < 0 || frameDistance(index) < frameDistance(best)) best = index;
-    }
-  }
-  if (best < 0 || best === displayed) return;
-  if (displayed >= 0 && frameDistance(best) > frameDistance(displayed)) return;
+function paintFrame(index, alpha = 1) {
+  context.globalAlpha = alpha;
+  context.drawImage(frames.get(index), 0, 0, canvas.width, canvas.height);
+  context.globalAlpha = 1;
+}
 
-  const bitmap = frames.get(best);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  canvas.hidden = false;
-  displayed = best;
-  frameNumber.textContent = String(best + 1).padStart(2, "0");
-  frameProgress.style.transform = `scaleX(${best / lastFrame})`;
-  updateChapters(best / lastFrame);
+function showProgress(position) {
+  paintedPosition = position;
+  const number = String(Math.round(position) + 1).padStart(2, "0");
+  if (frameNumber.textContent !== number) frameNumber.textContent = number;
+  frameProgress.style.transform = `scaleX(${position / lastFrame})`;
+  updateChapters(position / lastFrame);
+}
+
+function drawFrame(now) {
+  if (transition) {
+    const { from, to, start } = transition;
+    const mix = easeBetween(now, start, start + 140);
+    context.drawImage(transitionCanvas, 0, 0);
+    paintFrame(to, mix);
+    showProgress(from + (to - from) * mix);
+    if (mix === 1) {
+      displayed = to;
+      transition = null;
+      requestRender();
+    }
+    return;
+  }
+
+  const lower = Math.floor(playhead);
+  const upper = Math.ceil(playhead);
+  let best = -1;
+  for (const index of frames.keys()) {
+    if (best < 0 || Math.abs(index - playhead) < Math.abs(best - playhead)) best = index;
+  }
+  if (best < 0) return;
+
+  if (displayed < 0) {
+    const frame = frames.get(best);
+    canvas.width = frame.naturalWidth;
+    canvas.height = frame.naturalHeight;
+    canvas.hidden = false;
+    paintFrame(best);
+    displayed = best;
+    showProgress(best);
+    return;
+  }
+
+  if (Math.abs(best - paintedPosition) > 2) {
+    // Blend from the image already on screen when scrolling outruns decoding.
+    transitionCanvas ??= document.createElement("canvas");
+    transitionCanvas.width = canvas.width;
+    transitionCanvas.height = canvas.height;
+    transitionCanvas.getContext("2d").drawImage(canvas, 0, 0);
+    transition = { from: paintedPosition, to: best, start: now };
+    return;
+  }
+
+  if (frames.has(lower) && frames.has(upper)) {
+    if (paintedPosition === playhead) return;
+    paintFrame(lower);
+    if (upper !== lower) paintFrame(upper, playhead - lower);
+    displayed = best;
+    showProgress(playhead);
+  } else if (paintedPosition !== best) {
+    paintFrame(best);
+    displayed = best;
+    showProgress(best);
+  }
 }
 
 function trimFrames() {
@@ -125,7 +182,7 @@ function trimFrames() {
     .sort((a, b) => frameDistance(a) - frameDistance(b));
   const nearbyLimit = cacheLimit - Number(frames.has(0));
   for (const index of retained.slice(nearbyLimit)) {
-    if (index !== displayed) frames.delete(index);
+    if (index !== displayed && index !== transition?.to) frames.delete(index);
   }
 }
 
@@ -136,12 +193,8 @@ async function loadFrame(index) {
     if (index !== 0) frame.src = framePath(index);
     await frame.decode();
     if (!active) return;
-    if (!canvas.width || !canvas.height || displayed < 0) {
-      canvas.width = frame.naturalWidth;
-      canvas.height = frame.naturalHeight;
-    }
     frames.set(index, frame);
-    drawFrame();
+    requestRender();
     trimFrames();
   } catch {
     failed.add(index);
@@ -159,24 +212,23 @@ function canLoad(index) {
 function prefetch() {
   if (!active || !visible || pending.size >= maxParallel) return;
 
-  if (target === 0) {
+  if (target === 0 && playhead === 0) {
     // Keep the poster and the first few scroll frames ready without loading a whole chapter.
-    for (const index of [0, 1, 3, 6]) {
+    for (const index of [0, 1, 2, 3, 4]) {
       if (canLoad(index)) void loadFrame(index);
     }
     return;
   }
 
-  const nearby = [target, target + direction, target - direction, target + 2 * direction];
-  const anchors = coarseFrames
-    .filter(index => frameDistance(index) <= 32)
-    .sort((a, b) => frameDistance(a) - frameDistance(b));
-  const queue = [...nearby, ...anchors];
+  const queue = [
+    Math.floor(playhead), Math.ceil(playhead), Math.round(target),
+    Math.round(playhead) + direction, Math.round(target) + direction,
+  ];
 
   if (!saveData) {
     for (let offset = 3; offset <= 18; offset++) {
-      queue.push(target + offset * direction);
-      if (offset <= 9) queue.push(target - offset * direction);
+      queue.push(Math.round(target) + offset * direction);
+      if (offset <= 9) queue.push(Math.round(target) - offset * direction);
     }
   }
 
@@ -194,29 +246,51 @@ function schedulePrefetch() {
   }, 16);
 }
 
-function updateFrame() {
+function updateFrame(now) {
   rafId = 0;
   if (!active) return;
 
-  const bounds = hero.getBoundingClientRect();
-  const travel = Math.max(1, bounds.height - pin.offsetHeight);
-  const progress = Math.max(0, Math.min(1, -bounds.top / travel));
-  // Spend the additional scroll distance inside the first story chapter.
-  const scrollPosition = progress * heroScrollScale;
-  const extraUsed = (scrollPosition - storefrontChapter.start) * (1 - 1 / storefrontScrollWeight);
-  const frameProgress = scrollPosition - Math.max(0, Math.min(storefrontExtraScroll, extraUsed));
-  const next = Math.round(frameProgress * lastFrame);
-  if (next !== target) direction = next > target ? 1 : -1;
-  target = next;
-  visible = bounds.bottom > 0 && bounds.top < innerHeight;
-  if (!visible) return;
+  if (needsMeasurement) {
+    needsMeasurement = false;
+    const bounds = hero.getBoundingClientRect();
+    const travel = Math.max(1, bounds.height - pin.offsetHeight);
+    const progress = Math.max(0, Math.min(1, -bounds.top / travel));
+    // Spend the additional scroll distance inside the first story chapter.
+    const scrollPosition = progress * heroScrollScale;
+    const extraUsed = (scrollPosition - storefrontChapter.start) * (1 - 1 / storefrontScrollWeight);
+    const next = Math.max(0, Math.min(lastFrame,
+      (scrollPosition - Math.max(0, Math.min(storefrontExtraScroll, extraUsed))) * lastFrame
+    ));
+    if (next !== target) direction = next > target ? 1 : -1;
+    target = next;
+    visible = bounds.bottom > 0 && bounds.top < innerHeight;
+  }
+  if (!visible) {
+    lastTick = 0;
+    transition = null;
+    playhead = target;
+    return;
+  }
+
+  const elapsed = lastTick ? Math.min(now - lastTick, 50) : 16.7;
+  lastTick = now;
+  const delta = target - playhead;
+  playhead = Math.abs(delta) < .035 ? target : playhead + delta * (1 - Math.exp(-elapsed / 80));
   if (currentChapter === undefined) updateChapters(0);
-  drawFrame();
-  prefetch();
+  drawFrame(now);
+  schedulePrefetch();
+
+  if (playhead !== target || transition) requestRender();
+  else lastTick = 0;
+}
+
+function requestRender() {
+  if (active && !rafId) rafId = requestAnimationFrame(updateFrame);
 }
 
 function scheduleUpdate() {
-  if (active && !rafId) rafId = requestAnimationFrame(updateFrame);
+  needsMeasurement = true;
+  requestRender();
 }
 
 function applyMotionPreference() {
@@ -232,13 +306,25 @@ function applyMotionPreference() {
 
   clearTimeout(prefetchTimer);
   prefetchTimer = 0;
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+  lastTick = 0;
+  target = 0;
+  playhead = 0;
   displayed = -1;
+  paintedPosition = -1;
+  transition = null;
+  transitionCanvas = null;
+  currentChapter = undefined;
   canvas.hidden = true;
   frames.clear();
+  hero.classList.remove("has-chapter-motion");
+  hero.style.removeProperty("--storefront-opacity");
   hero.style.removeProperty("--story-right");
   hero.style.removeProperty("--portrait-room");
   hero.style.removeProperty("--portrait-mobile-x");
   for (const chapter of chapters) {
+    chapter.element.classList.remove("is-current");
     for (const link of chapter.links) link.inert = false;
   }
 }
